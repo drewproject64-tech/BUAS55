@@ -37,7 +37,6 @@ async def setup(app: Application):
         logger.warning("Command menu cleanup unavailable: %s", type(exc).__name__)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.effective_message.reply_text("Welcome to BUAS55.", reply_markup=REMOVE_KEYBOARD)
     image_path = Path(__file__).resolve().parent / "IMG-20261204-WA0004.jpg"
     try:
         with image_path.open("rb") as photo:
