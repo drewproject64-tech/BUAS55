@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
 
-from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, Update
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardRemove, Update
 from telegram.error import BadRequest
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 from tools import text_stats, calculate, convert
@@ -22,7 +22,7 @@ BUTTONS = {
     "🧮 Calculator": "calc",
     "📏 Unit Converter": "convert",
 }
-KEYBOARD = ReplyKeyboardMarkup([[button] for button in BUTTONS], resize_keyboard=True, is_persistent=True)
+REMOVE_KEYBOARD = ReplyKeyboardRemove()
 PROMPTS = {
     "count": "Send any text to count its words, characters and lines.",
     "calc": "Enter a basic calculation, e.g. 12 * 5, 25 + 10, 8 - 3 or 100 / 4.",
@@ -43,14 +43,15 @@ async def setup(app: Application):
     await app.bot.set_my_short_description(ABOUT)
     await app.bot.set_my_description(DESCRIPTION)
     await app.bot.set_my_commands([
-        BotCommand("start", "Open main menu"),
+        BotCommand("start", "Show welcome message"),
         BotCommand("help", "How to use the tools"),
-        BotCommand("cancel", "Return to main menu"),
+        BotCommand("cancel", "Close current tool"),
     ])
     logger.info("Bot profile configured for @%s", USERNAME)
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.pop("mode", None)
+    await update.effective_message.reply_text("Welcome to BUAS55.", reply_markup=REMOVE_KEYBOARD)
     image_path = Path(__file__).resolve().parent / "IMG-20261204-WA0004.jpg"
     try:
         with image_path.open("rb") as photo:
@@ -62,19 +63,23 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except (OSError, BadRequest) as exc:
         logger.warning("Welcome photo unavailable: %s", type(exc).__name__)
         await update.effective_message.reply_text(WELCOME, reply_markup=JOIN_KEYBOARD)
-    await update.effective_message.reply_text("Select a utility tool below:", reply_markup=KEYBOARD)
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.pop("mode", None)
-    await update.effective_message.reply_text("Select a utility tool below:", reply_markup=KEYBOARD)
+    await update.effective_message.reply_text("Current tool closed. Use /start or /help.", reply_markup=REMOVE_KEYBOARD)
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text(
-        "Choose one of the three tools from the menu.\n\n"
+        "Use /count, /calc or /convert to open a utility tool.\n\n"
         + "\n\n".join(PROMPTS.values())
-        + "\n\nUse /cancel to return to the main menu. Tool inputs are processed in memory.",
-        reply_markup=KEYBOARD,
+        + "\n\nUse /cancel to close the current tool. Tool inputs are processed in memory.",
+        reply_markup=REMOVE_KEYBOARD,
     )
+
+async def select_tool(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    command = update.effective_message.text.split()[0].split("@")[0].lstrip("/").lower()
+    context.user_data["mode"] = command
+    await update.effective_message.reply_text(PROMPTS[command], reply_markup=REMOVE_KEYBOARD)
 
 async def receive(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = update.effective_message
@@ -82,30 +87,30 @@ async def receive(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if text in BUTTONS:
         mode = BUTTONS[text]
         context.user_data["mode"] = mode
-        await msg.reply_text(PROMPTS[mode], reply_markup=KEYBOARD)
+        await msg.reply_text(PROMPTS[mode], reply_markup=REMOVE_KEYBOARD)
         return
     mode = context.user_data.get("mode")
     if not mode:
-        await msg.reply_text("Select one of the three tools below first.", reply_markup=KEYBOARD)
+        await msg.reply_text("Use /start to view the welcome message or /help for utility commands.", reply_markup=REMOVE_KEYBOARD)
         return
     if len(text) > 4096:
-        await msg.reply_text("Please send a shorter message.", reply_markup=KEYBOARD)
+        await msg.reply_text("Please send a shorter message.", reply_markup=REMOVE_KEYBOARD)
         return
     try:
         result = FUNCTIONS[mode](text)
     except ValueError as exc:
-        await msg.reply_text(str(exc), reply_markup=KEYBOARD)
+        await msg.reply_text(str(exc), reply_markup=REMOVE_KEYBOARD)
         return
-    await msg.reply_text(f"{result}\n\nSend another input or select a different tool.", reply_markup=KEYBOARD)
+    await msg.reply_text(f"{result}\n\nSend another input or use /help for other tools.", reply_markup=REMOVE_KEYBOARD)
 
 async def fallback(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.effective_message.reply_text("Please send text or choose a tool. Use /help for examples.", reply_markup=KEYBOARD)
+    await update.effective_message.reply_text("Please send text or use /help for examples.", reply_markup=REMOVE_KEYBOARD)
 
 async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE):
     logger.error("Bot handler error: %s", type(context.error).__name__)
     if isinstance(update, Update) and update.effective_message:
         try:
-            await update.effective_message.reply_text("Something went wrong. Please try again or use /start.", reply_markup=KEYBOARD)
+            await update.effective_message.reply_text("Something went wrong. Please try again or use /start.", reply_markup=REMOVE_KEYBOARD)
         except Exception:
             logger.warning("Could not send error message")
 
@@ -137,6 +142,7 @@ def main():
     app.add_handler(CommandHandler("start", start, filters=private))
     app.add_handler(CommandHandler("help", help_command, filters=private))
     app.add_handler(CommandHandler("cancel", cancel, filters=private))
+    app.add_handler(CommandHandler(["count", "calc", "convert"], select_tool, filters=private))
     app.add_handler(MessageHandler(private & filters.TEXT & ~filters.COMMAND, receive))
     app.add_handler(MessageHandler(private, fallback))
     app.add_error_handler(on_error)
