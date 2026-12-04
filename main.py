@@ -2,8 +2,10 @@ import logging
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+from pathlib import Path
 
 from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, Update
+from telegram.error import BadRequest
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 from tools import text_stats, calculate, convert
 
@@ -49,7 +51,17 @@ async def setup(app: Application):
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.pop("mode", None)
-    await update.effective_message.reply_text(WELCOME, reply_markup=JOIN_KEYBOARD)
+    image_path = Path(__file__).resolve().parent / "IMG-20261204-WA0004.jpg"
+    try:
+        with image_path.open("rb") as photo:
+            await update.effective_message.reply_photo(
+                photo=photo,
+                caption=WELCOME,
+                reply_markup=JOIN_KEYBOARD,
+            )
+    except (OSError, BadRequest) as exc:
+        logger.warning("Welcome photo unavailable: %s", type(exc).__name__)
+        await update.effective_message.reply_text(WELCOME, reply_markup=JOIN_KEYBOARD)
     await update.effective_message.reply_text("Select a utility tool below:", reply_markup=KEYBOARD)
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
