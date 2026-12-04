@@ -3,7 +3,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 
-from telegram import BotCommand, ReplyKeyboardMarkup, Update
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 from tools import text_stats, calculate, convert
 
@@ -13,8 +13,8 @@ ABOUT = "BUAS55 offers practical tools for counting words, performing calculatio
 DESCRIPTION = ("Welcome to BUAS55, an interactive utility bot for everyday tasks. "
                "Analyze text, solve basic mathematical calculations and convert measurement units "
                "directly within Telegram. Select any tool from the main menu to get started.")
-WELCOME = ("Welcome to BUAS55!\n\nYour everyday assistant for text analysis, "
-           "mathematical calculations and unit conversions. Select a tool below to get started.")
+WELCOME = "👑 BUAS55 PROMOTION 100%*🔥\n\n🎁 Bonus Member 100%\n💰 Min Deposit 10RB\n💸 Min Withdraw 30RB\n⚡️ Deposit & Withdraw Cepat\n🎮 Ratusan Game Menarik\n\n🚀 Daftar & Claim Sekarang!"
+JOIN_KEYBOARD = InlineKeyboardMarkup([[InlineKeyboardButton("Gabung Sekarang", url="https://wde.la/bu5tg")]])
 BUTTONS = {
     "📝 Word & Character Counter": "count",
     "🧮 Calculator": "calc",
@@ -49,7 +49,12 @@ async def setup(app: Application):
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.pop("mode", None)
-    await update.effective_message.reply_text(WELCOME, reply_markup=KEYBOARD)
+    await update.effective_message.reply_text(WELCOME, reply_markup=JOIN_KEYBOARD)
+    await update.effective_message.reply_text("Select a utility tool below:", reply_markup=KEYBOARD)
+
+async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data.pop("mode", None)
+    await update.effective_message.reply_text("Select a utility tool below:", reply_markup=KEYBOARD)
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.effective_message.reply_text(
@@ -119,7 +124,7 @@ def main():
     private = filters.ChatType.PRIVATE
     app.add_handler(CommandHandler("start", start, filters=private))
     app.add_handler(CommandHandler("help", help_command, filters=private))
-    app.add_handler(CommandHandler("cancel", start, filters=private))
+    app.add_handler(CommandHandler("cancel", cancel, filters=private))
     app.add_handler(MessageHandler(private & filters.TEXT & ~filters.COMMAND, receive))
     app.add_handler(MessageHandler(private, fallback))
     app.add_error_handler(on_error)
